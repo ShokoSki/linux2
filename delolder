@@ -1,0 +1,63 @@
+error() {
+    echo "$1" >&2
+    exit 1
+}
+
+days=""
+dirs=()
+read_options=yes
+verbose=no
+dry_run=no
+
+for arg in "$@"; do
+    if [ "$read_options" = yes ]; then
+        case "$arg" in
+            -v)
+                verbose=yes
+                continue
+                ;;
+            -d)
+                dry_run=yes
+                continue
+                ;;
+            --)
+                read_options=no
+                continue
+                ;;
+            -*)
+                error "Unknown option: $arg"
+                ;;
+        esac
+    fi
+
+    if [ -z "$days" ]; then
+        case "$arg" in
+            ''|*[!0-9]*) error "N<0" ;;
+        esac
+        days="$arg"
+    else
+        if [ ! -d "$arg" ]; then
+            error "Not a directory: $arg"
+        fi
+
+        case "$arg" in
+            /*) dirs+=("$arg") ;;
+            *)  dirs+=("./$arg") ;;
+        esac
+    fi
+done
+
+if [ "${#dirs[@]}" -eq 0 ]; then
+    error "Usage: $0 [-v|-d] N [--] dirs..."
+fi
+
+if [ "$dry_run" = yes ]; then
+    action=(-print)
+elif [ "$verbose" = yes ]; then
+    action=(-delete -print)
+else
+    action=(-delete)
+fi
+
+find "${dirs[@]}" -type f ! -newermt "$days days ago" "${action[@]}"
+
